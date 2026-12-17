@@ -77,6 +77,9 @@ describe("POST /api/v1/auth/login", () => {
     });
     expect(response.body.accessToken).toEqual(expect.any(String));
     expect(response.body.refreshToken).toEqual(expect.any(String));
+    expect(response.body.permissions).toEqual(
+      expect.arrayContaining(["tasks:create", "tasks:assign"]),
+    );
     expect(response.body.user).not.toHaveProperty("passwordHash");
 
     const storedSessions = await db.select().from(sessions);
@@ -144,6 +147,9 @@ describe("GET /api/v1/auth/me", () => {
       lastName: "Supervisor",
       role: "supervisor",
     });
+    expect(response.body.permissions).toEqual(
+      expect.arrayContaining(["tasks:create", "performance:view_team"]),
+    );
   });
 
   it("rejects missing or invalid tokens", async () => {

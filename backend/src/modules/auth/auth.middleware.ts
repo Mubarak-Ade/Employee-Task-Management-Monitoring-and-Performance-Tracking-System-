@@ -2,6 +2,8 @@ import type { RequestHandler } from "express";
 import type { UserRole } from "../../db/schema/enums.js";
 import { AppError } from "../../shared/errors/app-error.js";
 import { findActiveSessionForAuth } from "./auth.repository.js";
+import type { Permission } from "./auth.permissions.js";
+import { roleHasPermission } from "./auth.permissions.js";
 import { verifyAccessToken } from "./auth.tokens.js";
 
 export const requireAuth: RequestHandler = async (req, _res, next) => {
@@ -50,6 +52,28 @@ export function requireRole(...roles: UserRole[]): RequestHandler {
     }
 
     if (!roles.includes(req.user.role)) {
+      next(
+        new AppError(
+          403,
+          "FORBIDDEN",
+          "You do not have permission to perform this action",
+        ),
+      );
+      return;
+    }
+
+    next();
+  };
+}
+
+export function requirePermission(permission: Permission): RequestHandler {
+  return (req, _res, next) => {
+    if (!req.user) {
+      next(new AppError(401, "UNAUTHORIZED", "Authentication required"));
+      return;
+    }
+
+    if (!roleHasPermission(req.user.role, permission)) {
       next(
         new AppError(
           403,

@@ -1,5 +1,6 @@
 import { env } from "../../app/config/env.js";
 import { AppError } from "../../shared/errors/app-error.js";
+import { getPermissionsForRole } from "./auth.permissions.js";
 import { verifyPassword } from "./auth.password.js";
 import * as authRepository from "./auth.repository.js";
 import type { LoginBody } from "./auth.schemas.js";
@@ -44,6 +45,7 @@ async function buildAuthResponse(
 
   return {
     user,
+    permissions: [...getPermissionsForRole(user.role)],
     accessToken,
     refreshToken,
     tokenType: "Bearer",

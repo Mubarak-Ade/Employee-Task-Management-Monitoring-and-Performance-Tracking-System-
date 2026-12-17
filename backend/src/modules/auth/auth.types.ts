@@ -1,4 +1,5 @@
 import type { UserRole } from "../../db/schema/enums.js";
+import type { Permission } from "./auth.permissions.js";
 
 export interface AuthenticatedUser {
   id: string;
@@ -22,6 +23,7 @@ export interface TokenPair {
 
 export interface AuthResponse extends TokenPair {
   user: AuthenticatedUser;
+  permissions: Permission[];
 }
 
 export interface RequestMeta {

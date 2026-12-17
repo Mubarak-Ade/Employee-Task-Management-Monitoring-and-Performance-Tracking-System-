@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { getPermissionsForRole } from "./auth.permissions.js";
 import * as authService from "./auth.service.js";
 import type { LoginBody, RefreshBody } from "./auth.schemas.js";
 import type { RequestMeta } from "./auth.types.js";
@@ -27,5 +28,8 @@ export async function logout(req: Request, res: Response): Promise<void> {
 }
 
 export function me(req: Request, res: Response): void {
-  res.status(200).json({ user: req.user });
+  res.status(200).json({
+    user: req.user,
+    permissions: [...getPermissionsForRole(req.user!.role)],
+  });
 }
