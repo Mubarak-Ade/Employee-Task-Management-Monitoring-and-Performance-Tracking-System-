@@ -5,9 +5,4 @@ export const loginBodySchema = z.object({
   password: z.string().min(1).max(200),
 });
 
-export const refreshBodySchema = z.object({
-  refreshToken: z.string().min(1),
-});
-
 export type LoginBody = z.infer<typeof loginBodySchema>;
-export type RefreshBody = z.infer<typeof refreshBodySchema>;

@@ -1,7 +1,14 @@
 import type { Request, Response } from "express";
+import { AppError } from "../../shared/errors/app-error.js";
+import { sendNoContent, sendSuccess } from "../../shared/http/api-response.js";
+import {
+  clearRefreshTokenCookie,
+  getRefreshTokenFromCookie,
+  setRefreshTokenCookie,
+} from "./auth.cookie.js";
 import { getPermissionsForRole } from "./auth.permissions.js";
 import * as authService from "./auth.service.js";
-import type { LoginBody, RefreshBody } from "./auth.schemas.js";
+import type { LoginBody } from "./auth.schemas.js";
 import type { RequestMeta } from "./auth.types.js";
 
 function getRequestMeta(req: Request): RequestMeta {
@@ -11,24 +18,53 @@ function getRequestMeta(req: Request): RequestMeta {
   };
 }
 
+function invalidRefreshTokenError(): AppError {
+  return new AppError(
+    401,
+    "INVALID_REFRESH_TOKEN",
+    "Invalid or expired refresh token",
+  );
+}
+
 export async function login(req: Request, res: Response): Promise<void> {
-  const result = await authService.login(req.body as LoginBody, getRequestMeta(req));
-  res.status(200).json(result);
+  const result = await authService.login(
+    req.body as LoginBody,
+    getRequestMeta(req),
+  );
+  setRefreshTokenCookie(res, result.refreshToken);
+  sendSuccess(res, result.response);
 }
 
 export async function refresh(req: Request, res: Response): Promise<void> {
-  const { refreshToken } = req.body as RefreshBody;
-  const result = await authService.refresh(refreshToken, getRequestMeta(req));
-  res.status(200).json(result);
+  const refreshToken = getRefreshTokenFromCookie(req);
+  if (!refreshToken) {
+    clearRefreshTokenCookie(res);
+    throw invalidRefreshTokenError();
+  }
+
+  try {
+    const result = await authService.refresh(
+      refreshToken,
+      getRequestMeta(req),
+    );
+    setRefreshTokenCookie(res, result.refreshToken);
+    sendSuccess(res, result.response);
+  } catch (err) {
+    if (err instanceof AppError && err.code === "INVALID_REFRESH_TOKEN") {
+      clearRefreshTokenCookie(res);
+    }
+    throw err;
+  }
 }
 
 export async function logout(req: Request, res: Response): Promise<void> {
   await authService.logout(req.auth!.sessionId);
-  res.status(204).send();
+  clearRefreshTokenCookie(res);
+  sendNoContent(res);
 }
 
 export function me(req: Request, res: Response): void {
-  res.status(200).json({
+  sendSuccess(res, {
     user: req.user,
     permissions: [...getPermissionsForRole(req.user!.role)],
   });

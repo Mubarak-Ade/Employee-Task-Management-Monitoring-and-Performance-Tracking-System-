@@ -2,6 +2,7 @@ import type { UserRole } from "../../db/schema/enums.js";
 
 export const PERMISSIONS = {
   DEPARTMENTS_VIEW_ALL: "departments:view_all",
+  DEPARTMENTS_VIEW_DEPARTMENT: "departments:view_department",
   DEPARTMENTS_MANAGE: "departments:manage",
 
   EMPLOYEES_VIEW_ALL: "employees:view_all",
@@ -68,6 +69,7 @@ const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     PERMISSIONS.SYSTEM_SETTINGS_MANAGE,
   ],
   supervisor: [
+    PERMISSIONS.DEPARTMENTS_VIEW_DEPARTMENT,
     PERMISSIONS.EMPLOYEES_VIEW_DEPARTMENT,
     PERMISSIONS.EMPLOYEES_MANAGE_DEPARTMENT,
     PERMISSIONS.TASKS_CREATE,

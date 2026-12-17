@@ -87,3 +87,25 @@ export function requirePermission(permission: Permission): RequestHandler {
     next();
   };
 }
+
+export function requireAnyPermission(...permissions: Permission[]): RequestHandler {
+  return (req, _res, next) => {
+    if (!req.user) {
+      next(new AppError(401, "UNAUTHORIZED", "Authentication required"));
+      return;
+    }
+
+    if (!permissions.some((p) => roleHasPermission(req.user!.role, p))) {
+      next(
+        new AppError(
+          403,
+          "FORBIDDEN",
+          "You do not have permission to perform this action",
+        ),
+      );
+      return;
+    }
+
+    next();
+  };
+}

@@ -11,7 +11,7 @@ import {
   signAccessToken,
 } from "./auth.tokens.js";
 import type {
-  AuthResponse,
+  AuthResult,
   AuthenticatedUser,
   RequestMeta,
 } from "./auth.types.js";
@@ -32,11 +32,11 @@ function invalidRefreshTokenError(): AppError {
   );
 }
 
-async function buildAuthResponse(
+async function buildAuthResult(
   user: AuthenticatedUser,
   sessionId: string,
   refreshToken: string,
-): Promise<AuthResponse> {
+): Promise<AuthResult> {
   const accessToken = await signAccessToken({
     userId: user.id,
     sessionId,
@@ -44,19 +44,21 @@ async function buildAuthResponse(
   });
 
   return {
-    user,
-    permissions: [...getPermissionsForRole(user.role)],
-    accessToken,
+    response: {
+      user,
+      permissions: [...getPermissionsForRole(user.role)],
+      accessToken,
+      tokenType: "Bearer",
+      expiresIn: env.ACCESS_TOKEN_TTL_SECONDS,
+    },
     refreshToken,
-    tokenType: "Bearer",
-    expiresIn: env.ACCESS_TOKEN_TTL_SECONDS,
   };
 }
 
 export async function login(
   input: LoginBody,
   meta: RequestMeta,
-): Promise<AuthResponse> {
+): Promise<AuthResult> {
   const user = await authRepository.findUserByEmail(input.email);
 
   if (!user) {
@@ -81,7 +83,7 @@ export async function login(
     ipAddress: meta.ipAddress,
   });
 
-  return buildAuthResponse(
+  return buildAuthResult(
     {
       id: user.id,
       firstName: user.firstName,
@@ -98,7 +100,7 @@ export async function login(
 export async function refresh(
   refreshToken: string,
   meta: RequestMeta,
-): Promise<AuthResponse> {
+): Promise<AuthResult> {
   const activeSession = await authRepository.findActiveSessionByRefreshHash(
     hashRefreshToken(refreshToken),
   );
@@ -123,7 +125,7 @@ export async function refresh(
     throw invalidRefreshTokenError();
   }
 
-  return buildAuthResponse(
+  return buildAuthResult(
     activeSession.user,
     nextSessionId,
     nextRefreshToken,

@@ -6,6 +6,7 @@ import { errorHandler } from "../../src/app/middleware/error-handler.js";
 import { db, pool } from "../../src/db/index.js";
 import { sessions, users } from "../../src/db/schema/index.js";
 import {
+  requireAnyPermission,
   requireAuth,
   requirePermission,
   requireRole,
@@ -19,6 +20,17 @@ protectedApp.get(
   "/tasks/create",
   requireAuth,
   requirePermission(PERMISSIONS.TASKS_CREATE),
+  (_req, res) => {
+    res.json({ ok: true });
+  },
+);
+protectedApp.get(
+  "/any-permission",
+  requireAuth,
+  requireAnyPermission(
+    PERMISSIONS.TASKS_CREATE,
+    PERMISSIONS.EMPLOYEES_VIEW_SELF,
+  ),
   (_req, res) => {
     res.json({ ok: true });
   },
@@ -42,7 +54,7 @@ async function loginAs(email: string): Promise<string> {
     .send({ email, password: TEST_PASSWORD });
 
   expect(response.status).toBe(200);
-  return response.body.accessToken as string;
+  return response.body.data.accessToken as string;
 }
 
 beforeAll(async () => {
@@ -130,5 +142,25 @@ describe("requireRole", () => {
       .get("/supervisor-area")
       .set("Authorization", `Bearer ${tokens.super_admin}`);
     expect(superAdminDenied.status).toBe(403);
+  });
+});
+
+describe("requireAnyPermission", () => {
+  it("allows any matching permission and denies roles with none", async () => {
+    const supervisor = await request(protectedApp)
+      .get("/any-permission")
+      .set("Authorization", `Bearer ${tokens.supervisor}`);
+    expect(supervisor.status).toBe(200);
+
+    const staff = await request(protectedApp)
+      .get("/any-permission")
+      .set("Authorization", `Bearer ${tokens.staff}`);
+    expect(staff.status).toBe(200);
+
+    const superAdmin = await request(protectedApp)
+      .get("/any-permission")
+      .set("Authorization", `Bearer ${tokens.super_admin}`);
+    expect(superAdmin.status).toBe(403);
+    expect(superAdmin.body.error.code).toBe("FORBIDDEN");
   });
 });

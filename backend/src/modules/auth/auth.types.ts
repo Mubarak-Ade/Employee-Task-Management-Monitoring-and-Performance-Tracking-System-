@@ -14,16 +14,17 @@ export interface AuthContext {
   sessionId: string;
 }
 
-export interface TokenPair {
+export interface AuthResponse {
+  user: AuthenticatedUser;
+  permissions: Permission[];
   accessToken: string;
-  refreshToken: string;
   tokenType: "Bearer";
   expiresIn: number;
 }
 
-export interface AuthResponse extends TokenPair {
-  user: AuthenticatedUser;
-  permissions: Permission[];
+export interface AuthResult {
+  response: AuthResponse;
+  refreshToken: string;
 }
 
 export interface RequestMeta {

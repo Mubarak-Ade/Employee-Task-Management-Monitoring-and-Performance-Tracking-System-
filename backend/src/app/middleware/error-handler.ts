@@ -1,26 +1,15 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { env } from "../config/env.js";
 import { AppError } from "../../shared/errors/app-error.js";
+import { sendError } from "../../shared/http/api-response.js";
 import { logger } from "../../shared/utils/logger.js";
 
-interface ErrorResponseBody {
-  error: {
-    code: string;
-    message: string;
-    details?: unknown;
-    stack?: string;
-  };
-}
-
 export const notFoundHandler: RequestHandler = (req, res) => {
-  const body: ErrorResponseBody = {
-    error: {
-      code: "NOT_FOUND",
-      message: `Route ${req.method} ${req.originalUrl} not found`,
-    },
-  };
-
-  res.status(404).json(body);
+  sendError(res, {
+    status: 404,
+    code: "NOT_FOUND",
+    message: `Route ${req.method} ${req.originalUrl} not found`,
+  });
 };
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
@@ -54,17 +43,11 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     log.warn({ err }, "Request failed");
   }
 
-  const body: ErrorResponseBody = {
-    error: { code, message },
-  };
+  const details = isAppError ? err.details : undefined;
+  const stack =
+    !isAppError && env.NODE_ENV !== "production" && err instanceof Error
+      ? err.stack
+      : undefined;
 
-  if (isAppError && err.details !== undefined) {
-    body.error.details = err.details;
-  }
-
-  if (!isAppError && env.NODE_ENV !== "production" && err instanceof Error) {
-    body.error.stack = err.stack;
-  }
-
-  res.status(statusCode).json(body);
+  sendError(res, { status: statusCode, code, message, details, stack });
 };

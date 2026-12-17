@@ -64,9 +64,7 @@ export function canManageEmployee(
   }
 
   if (roleHasPermission(actor.role, PERMISSIONS.EMPLOYEES_MANAGE_DEPARTMENT)) {
-    return (
-      target.role !== "super_admin" && sameDepartment(actor, target.departmentId)
-    );
+    return target.role === "staff" && sameDepartment(actor, target.departmentId);
   }
 
   return false;

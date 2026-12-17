@@ -69,6 +69,15 @@ describe("role permission matrix", () => {
     expect(
       roleHasPermission("supervisor", PERMISSIONS.EMPLOYEES_VIEW_DEPARTMENT),
     ).toBe(true);
+    expect(
+      roleHasPermission(
+        "supervisor",
+        PERMISSIONS.DEPARTMENTS_VIEW_DEPARTMENT,
+      ),
+    ).toBe(true);
+    expect(
+      roleHasPermission("supervisor", PERMISSIONS.DEPARTMENTS_VIEW_ALL),
+    ).toBe(false);
 
     expect(roleHasPermission("supervisor", PERMISSIONS.TASKS_VIEW_ALL)).toBe(false);
     expect(roleHasPermission("supervisor", PERMISSIONS.TASKS_CANCEL_ANY)).toBe(false);
@@ -95,6 +104,9 @@ describe("role permission matrix", () => {
       roleHasPermission("staff", PERMISSIONS.TASK_REPORTS_REVIEW_ASSIGNED),
     ).toBe(false);
     expect(roleHasPermission("staff", PERMISSIONS.TASKS_VIEW_ALL)).toBe(false);
+    expect(
+      roleHasPermission("staff", PERMISSIONS.DEPARTMENTS_VIEW_DEPARTMENT),
+    ).toBe(false);
   });
 
   it("returns a non-empty permission list per role", () => {
@@ -138,6 +150,11 @@ describe("resource-level authorization policies", () => {
   it("restricts employee management by department and role", () => {
     const staffA = { id: "staff-1", departmentId: "dept-a", role: "staff" as const };
     const staffB = { id: "staff-2", departmentId: "dept-b", role: "staff" as const };
+    const peerSupervisor = {
+      id: "sup-3",
+      departmentId: "dept-a",
+      role: "supervisor" as const,
+    };
     const owner = {
       id: "sa-1",
       departmentId: "dept-a",
@@ -148,6 +165,7 @@ describe("resource-level authorization policies", () => {
     expect(canManageEmployee(supervisor, staffA)).toBe(true);
     expect(canManageEmployee(supervisor, staffB)).toBe(false);
     expect(canManageEmployee(supervisor, owner)).toBe(false);
+    expect(canManageEmployee(supervisor, peerSupervisor)).toBe(false);
     expect(canManageEmployee(staff, staffA)).toBe(false);
   });
 
