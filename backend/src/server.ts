@@ -1,8 +1,51 @@
 import { createApp } from "./app/app.js";
 import { env } from "./app/config/env.js";
+import { checkDatabaseConnection, closeDatabase } from "./db/index.js";
+import { logger } from "./shared/utils/logger.js";
 
 const app = createApp();
 
-app.listen(env.PORT, () => {
-  console.log(`API listening on http://localhost:${env.PORT}`);
+async function start() {
+  try {
+    await checkDatabaseConnection();
+    logger.info("Database connection established");
+  } catch (err) {
+    logger.fatal({ err }, "Failed to connect to database");
+    process.exit(1);
+  }
+
+  const server = app.listen(env.PORT, () => {
+    logger.info(`API listening on http://localhost:${env.PORT}`);
+  });
+
+  const shutdown = (signal: NodeJS.Signals) => {
+    logger.info({ signal }, "Shutting down");
+    server.close(async (err) => {
+      if (err) {
+        logger.error({ err }, "Error closing HTTP server");
+      }
+
+      try {
+        await closeDatabase();
+      } catch (closeErr) {
+        logger.error({ err: closeErr }, "Error closing database pool");
+      }
+
+      process.exit(err ? 1 : 0);
+    });
+  };
+
+  process.once("SIGINT", () => shutdown("SIGINT"));
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+}
+
+process.on("unhandledRejection", (reason) => {
+  logger.error({ err: reason }, "Unhandled promise rejection");
 });
+
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "Uncaught exception");
+  process.exit(1);
+});
+
+void start();

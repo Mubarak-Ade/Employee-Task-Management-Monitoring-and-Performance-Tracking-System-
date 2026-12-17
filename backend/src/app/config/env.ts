@@ -14,4 +14,9 @@ export const env = cleanEnv(process.env, {
   DATABASE_URL: url({
     desc: "PostgreSQL connection string",
   }),
+  LOG_LEVEL: str({
+    choices: ["fatal", "error", "warn", "info", "debug", "trace", "silent"],
+    default: "info",
+    desc: "Minimum log level",
+  }),
 });

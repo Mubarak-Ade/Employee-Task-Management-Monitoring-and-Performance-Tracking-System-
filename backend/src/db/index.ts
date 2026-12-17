@@ -1,0 +1,17 @@
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { env } from "../app/config/env.js";
+
+export const pool = new Pool({
+  connectionString: env.DATABASE_URL,
+});
+
+export const db = drizzle(pool);
+
+export async function checkDatabaseConnection(): Promise<void> {
+  await pool.query("SELECT 1");
+}
+
+export async function closeDatabase(): Promise<void> {
+  await pool.end();
+}
