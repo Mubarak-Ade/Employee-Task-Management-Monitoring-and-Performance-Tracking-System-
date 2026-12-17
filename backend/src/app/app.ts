@@ -2,6 +2,7 @@ import express from "express";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { healthRouter } from "./routes/health.js";
+import { authRouter } from "../modules/auth/auth.routes.js";
 
 export function createApp() {
   const app = express();
@@ -12,6 +13,7 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true }));
 
   app.use("/health", healthRouter);
+  app.use("/api/v1/auth", authRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
