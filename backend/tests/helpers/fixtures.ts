@@ -9,7 +9,7 @@ export const TEST_PASSWORD = "StrongPass123!";
 
 export async function truncateOrganizationTables(): Promise<void> {
   await pool.query(
-    "TRUNCATE TABLE sessions, users, departments RESTART IDENTITY CASCADE",
+    "TRUNCATE TABLE reassignment_requests, task_history, task_assignments, tasks, sessions, users, departments RESTART IDENTITY CASCADE",
   );
 }
 

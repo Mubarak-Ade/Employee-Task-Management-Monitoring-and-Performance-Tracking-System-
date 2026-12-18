@@ -3,6 +3,7 @@ import {
   asc,
   eq,
   ilike,
+  inArray,
   isNull,
   or,
   sql,
@@ -149,6 +150,17 @@ export async function findUserById(id: string): Promise<PublicUser | undefined> 
     .limit(1);
 
   return rows[0];
+}
+
+export async function findUsersByIds(ids: string[]): Promise<PublicUser[]> {
+  if (ids.length === 0) {
+    return [];
+  }
+
+  return db
+    .select(publicUserSelection)
+    .from(users)
+    .where(and(inArray(users.id, ids), isNull(users.deletedAt)));
 }
 
 export async function findUserByEmailAny(
