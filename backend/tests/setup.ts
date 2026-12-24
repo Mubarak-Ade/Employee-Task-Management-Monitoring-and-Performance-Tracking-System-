@@ -20,6 +20,9 @@ process.env.JWT_ACCESS_SECRET =
   "test-access-secret-that-is-at-least-32-characters-long";
 process.env.ACCESS_TOKEN_TTL_SECONDS = "900";
 process.env.REFRESH_TOKEN_TTL_SECONDS = "3600";
+process.env.APP_TIMEZONE = "UTC";
+process.env.STORAGE_DRIVER = "local";
+process.env.UPLOAD_DIR = ".uploads-test";
 
 const pool = new Pool({ connectionString: testUrl.toString() });
 

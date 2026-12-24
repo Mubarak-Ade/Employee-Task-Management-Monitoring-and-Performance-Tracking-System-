@@ -1,1 +1,204 @@
 @import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+
+  --app-background: #f8fafc;
+  --app-foreground: #0f172a;
+  --app-surface: #ffffff;
+  --app-surface-foreground: #0f172a;
+  --app-surface-secondary: #f1f5f9;
+  --app-surface-hover: #f1f5f9;
+  --app-border: #e2e8f0;
+  --app-secondary-foreground: #475569;
+  --app-muted-foreground: #64748b;
+
+  --app-primary: #1d4ed8;
+  --app-primary-foreground: #ffffff;
+  --app-primary-hover: #2563eb;
+  --app-primary-tint: #eff6ff;
+
+  --app-success: #15803d;
+  --app-success-foreground: #ffffff;
+  --app-success-tint: #dcfce7;
+
+  --app-warning: #b45309;
+  --app-warning-foreground: #ffffff;
+  --app-warning-tint: #fef3c7;
+
+  --app-danger: #dc2626;
+  --app-danger-foreground: #ffffff;
+  --app-danger-tint: #fee2e2;
+
+  --app-info: #0284c7;
+  --app-info-foreground: #131313;
+  --app-info-tint: #e0f2fe;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --app-background: #0f172a;
+  --app-foreground: #f8fafc;
+  --app-surface: #1e293b;
+  --app-surface-foreground: #f8fafc;
+  --app-surface-secondary: #273449;
+  --app-surface-hover: #334155;
+  --app-border: #334155;
+  --app-secondary-foreground: #cbd5e1;
+  --app-muted-foreground: #94a3b8;
+
+  --app-primary: #60a5fa;
+  --app-primary-foreground: #0f172a;
+  --app-primary-hover: #3b82f6;
+  --app-primary-tint: #1e3a8a;
+
+  --app-success: #4ade80;
+  --app-success-foreground: #0f172a;
+  --app-success-tint: #14532d;
+
+  --app-warning: #fbbf24;
+  --app-warning-foreground: #0f172a;
+  --app-warning-tint: #78350f;
+
+  --app-danger: #f87171;
+  --app-danger-foreground: #0f172a;
+  --app-danger-tint: #7f1d1d;
+
+  --app-info: #38bdf8;
+  --app-info-foreground: #0f172a;
+  --app-info-tint: #0c4a6e;
+}
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-headline: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-label: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --text-headline-lg: 26px;
+  --text-headline-lg--line-height: 34px;
+  --text-headline-lg--letter-spacing: -0.3px;
+  --text-headline-lg--font-weight: 600;
+
+  --text-headline-md: 19px;
+  --text-headline-md--line-height: 26px;
+  --text-headline-md--letter-spacing: -0.2px;
+  --text-headline-md--font-weight: 600;
+
+  --text-headline-sm: 15px;
+  --text-headline-sm--line-height: 22px;
+  --text-headline-sm--font-weight: 600;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 21px;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 20px;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 500;
+
+  --text-label-md: 13px;
+  --text-label-md--line-height: 18px;
+  --text-label-md--font-weight: 500;
+
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--font-weight: 400;
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 14px;
+
+  --color-background: var(--app-background);
+  --color-foreground: var(--app-foreground);
+  --color-card: var(--app-surface);
+  --color-card-foreground: var(--app-surface-foreground);
+  --color-surface: var(--app-surface);
+  --color-surface-foreground: var(--app-surface-foreground);
+  --color-surface-secondary: var(--app-surface-secondary);
+  --color-surface-hover: var(--app-surface-hover);
+  --color-border: var(--app-border);
+  --color-muted: var(--app-surface-secondary);
+  --color-muted-foreground: var(--app-muted-foreground);
+  --color-secondary-foreground: var(--app-secondary-foreground);
+  --color-primary: var(--app-primary);
+  --color-primary-foreground: var(--app-primary-foreground);
+  --color-primary-hover: var(--app-primary-hover);
+  --color-primary-tint: var(--app-primary-tint);
+  --color-ring: var(--app-primary);
+
+  --color-success: var(--app-success);
+  --color-success-foreground: var(--app-success-foreground);
+  --color-success-tint: var(--app-success-tint);
+
+  --color-warning: var(--app-warning);
+  --color-warning-foreground: var(--app-warning-foreground);
+  --color-warning-tint: var(--app-warning-tint);
+
+  --color-danger: var(--app-danger);
+  --color-danger-foreground: var(--app-danger-foreground);
+  --color-danger-tint: var(--app-danger-tint);
+  --color-destructive: var(--app-danger);
+  --color-destructive-foreground: var(--app-danger-foreground);
+
+  --color-info: var(--app-info);
+  --color-info-foreground: var(--app-info-foreground);
+  --color-info-tint: var(--app-info-tint);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+    background-color: var(--app-background);
+    color: var(--app-foreground);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 21px;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--app-primary);
+  }
+
+  ::selection {
+    background-color: var(--app-primary-tint);
+    color: var(--app-primary);
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-border) transparent;
+}

@@ -13,7 +13,7 @@ export const createUserBodySchema = z.object({
   firstName: nameSchema,
   lastName: nameSchema,
   email: emailSchema,
-  password: passwordSchema,
+  password: passwordSchema.optional(),
   role: userRoleSchema,
   departmentId: z.uuid().nullable().optional(),
   isActive: z.boolean().optional(),

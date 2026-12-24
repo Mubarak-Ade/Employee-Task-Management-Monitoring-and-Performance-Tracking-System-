@@ -18,8 +18,8 @@ import {
   listTasks,
   updateTask,
 } from "./tasks.controller.js";
-import { addTaskAssignments } from "./task-assignments.controller.js";
-import { addTaskAssignmentsBodySchema } from "./task-assignments.schemas.js";
+import { addTaskAssignments } from "../task-assignments/task-assignments.controller.js";
+import { addTaskAssignmentsBodySchema } from "../task-assignments/task-assignments.schemas.js";
 import {
   cancelTaskBodySchema,
   createTaskBodySchema,

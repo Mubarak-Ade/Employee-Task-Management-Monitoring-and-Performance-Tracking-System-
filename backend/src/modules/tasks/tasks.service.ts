@@ -4,7 +4,7 @@ import { PERMISSIONS, roleHasPermission } from "../auth/auth.permissions.js";
 import { canCancelTask, canViewTask } from "../auth/auth.policies.js";
 import type { AuthenticatedUser } from "../auth/auth.types.js";
 import * as usersRepository from "../users/users.repository.js";
-import { resolveAssignmentTypeForMode } from "./task-assignment-rules.js";
+import { resolveAssignmentTypeForMode } from "../task-assignments/task-assignment-rules.js";
 import {
   duplicateAssignee,
   forbidden,

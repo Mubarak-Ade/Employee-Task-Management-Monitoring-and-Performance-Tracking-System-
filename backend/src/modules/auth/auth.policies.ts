@@ -27,6 +27,28 @@ export interface TaskReportResource {
 export interface DailyReportResource {
   employeeId: string;
   employeeDepartmentId: string | null;
+  departmentManagerId: string | null;
+}
+
+export interface AttachmentResource {
+  uploadedBy: string;
+  taskReportId: string | null;
+  dailyReportVersionId: string | null;
+}
+
+export interface AttachmentAccessContext {
+  task?: TaskResource;
+  reportAssignment?: AssignmentEmployeeResource;
+  taskReport?: TaskReportResource;
+  dailyReport?: DailyReportResource;
+}
+
+export interface TaskTimeResource {
+  createdBy: string;
+}
+
+export interface AssignmentEmployeeResource {
+  employeeId: string;
 }
 
 function sameDepartment(
@@ -106,6 +128,50 @@ export function canReviewTaskReport(
   return false;
 }
 
+export function canViewTaskReport(
+  actor: AuthenticatedUser,
+  task: TaskResource,
+  assignment: AssignmentEmployeeResource,
+  _report?: { id: string },
+): boolean {
+  if (roleHasPermission(actor.role, PERMISSIONS.TASK_REPORTS_OVERSIGHT)) {
+    return true;
+  }
+
+  if (
+    roleHasPermission(actor.role, PERMISSIONS.TASK_REPORTS_REVIEW_ASSIGNED) &&
+    task.createdBy === actor.id
+  ) {
+    return true;
+  }
+
+  return assignment.employeeId === actor.id;
+}
+
+export function canViewDailyReport(
+  actor: AuthenticatedUser,
+  report: DailyReportResource,
+): boolean {
+  if (roleHasPermission(actor.role, PERMISSIONS.DAILY_REPORTS_OVERSIGHT)) {
+    return true;
+  }
+
+  if (report.employeeId === actor.id) {
+    return true;
+  }
+
+  if (
+    roleHasPermission(actor.role, PERMISSIONS.DAILY_REPORTS_REVIEW_DEPARTMENT)
+  ) {
+    return (
+      report.departmentManagerId !== null &&
+      report.departmentManagerId === actor.id
+    );
+  }
+
+  return false;
+}
+
 export function canReviewDailyReport(
   actor: AuthenticatedUser,
   report: DailyReportResource,
@@ -117,10 +183,46 @@ export function canReviewDailyReport(
   if (
     roleHasPermission(actor.role, PERMISSIONS.DAILY_REPORTS_REVIEW_DEPARTMENT)
   ) {
-    return sameDepartment(actor, report.employeeDepartmentId);
+    return (
+      report.departmentManagerId !== null &&
+      report.departmentManagerId === actor.id
+    );
   }
 
   return false;
+}
+
+export function canViewAttachment(
+  actor: AuthenticatedUser,
+  attachment: AttachmentResource,
+  context?: AttachmentAccessContext,
+): boolean {
+  if (!roleHasPermission(actor.role, PERMISSIONS.ATTACHMENTS_VIEW)) {
+    return false;
+  }
+
+  if (attachment.taskReportId !== null) {
+    if (!context?.task || !context.reportAssignment) {
+      return false;
+    }
+
+    return canViewTaskReport(
+      actor,
+      context.task,
+      context.reportAssignment,
+      { id: attachment.taskReportId },
+    );
+  }
+
+  if (attachment.dailyReportVersionId !== null) {
+    if (!context?.dailyReport) {
+      return false;
+    }
+
+    return canViewDailyReport(actor, context.dailyReport);
+  }
+
+  return attachment.uploadedBy === actor.id;
 }
 
 export function canCancelTask(
@@ -163,6 +265,65 @@ export function canRequestReassignment(
   );
 }
 
+export function canExecuteAssignment(
+  actor: AuthenticatedUser,
+  assignment: AssignmentEmployeeResource,
+): boolean {
+  return (
+    roleHasPermission(actor.role, PERMISSIONS.ASSIGNMENTS_EXECUTE) &&
+    actor.id === assignment.employeeId
+  );
+}
+
+export function canViewTimeEntries(
+  actor: AuthenticatedUser,
+  task: TaskTimeResource,
+  assignment: AssignmentEmployeeResource,
+): boolean {
+  if (roleHasPermission(actor.role, PERMISSIONS.TIME_ENTRIES_VIEW_ALL)) {
+    return true;
+  }
+
+  if (roleHasPermission(actor.role, PERMISSIONS.TIME_ENTRIES_VIEW_MANAGED)) {
+    return task.createdBy === actor.id;
+  }
+
+  if (
+    roleHasPermission(actor.role, PERMISSIONS.TIME_ENTRIES_VIEW_ASSIGNED)
+  ) {
+    return assignment.employeeId === actor.id;
+  }
+
+  return false;
+}
+
+export function canReviewTimeAdjustment(
+  actor: AuthenticatedUser,
+  task: TaskTimeResource,
+): boolean {
+  if (roleHasPermission(actor.role, PERMISSIONS.TIME_ENTRIES_INTERVENE)) {
+    return true;
+  }
+
+  if (
+    roleHasPermission(actor.role, PERMISSIONS.TIME_ENTRIES_REVIEW_ADJUSTMENT)
+  ) {
+    return task.createdBy === actor.id;
+  }
+
+  return false;
+}
+
+export function canRequestTimeAdjustment(
+  actor: AuthenticatedUser,
+  assignment: AssignmentEmployeeResource,
+): boolean {
+  return (
+    roleHasPermission(actor.role, PERMISSIONS.TIME_ENTRIES_REQUEST_ADJUSTMENT) &&
+    actor.id === assignment.employeeId
+  );
+}
+
 export function canViewPerformance(
   actor: AuthenticatedUser,
   target: { id: string; departmentId: string | null },
@@ -177,6 +338,33 @@ export function canViewPerformance(
 
   if (roleHasPermission(actor.role, PERMISSIONS.PERFORMANCE_VIEW_SELF)) {
     return actor.id === target.id;
+  }
+
+  return false;
+}
+
+export interface EvaluateEmployeeResource extends EmployeeResource {
+  isActive: boolean;
+}
+
+export function canEvaluateEmployee(
+  actor: AuthenticatedUser,
+  target: EvaluateEmployeeResource,
+): boolean {
+  if (actor.id === target.id) {
+    return false;
+  }
+
+  if (roleHasPermission(actor.role, PERMISSIONS.PERFORMANCE_EVALUATE_ALL)) {
+    return true;
+  }
+
+  if (roleHasPermission(actor.role, PERMISSIONS.PERFORMANCE_EVALUATE_TEAM)) {
+    return (
+      target.isActive &&
+      target.role === "staff" &&
+      sameDepartment(actor, target.departmentId)
+    );
   }
 
   return false;

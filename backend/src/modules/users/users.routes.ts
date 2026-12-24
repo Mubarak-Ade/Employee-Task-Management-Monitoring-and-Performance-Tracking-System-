@@ -13,6 +13,9 @@ import {
   createUser,
   getUser,
   listUsers,
+  resendInvitation,
+  revokeInvitation,
+  sendPasswordReset,
   updateUser,
 } from "./users.controller.js";
 import {
@@ -67,4 +70,34 @@ usersRouter.patch(
   validateParams(userIdParamsSchema),
   validateBody(updateUserBodySchema),
   updateUser,
+);
+
+usersRouter.post(
+  "/:id/invitation",
+  requireAnyPermission(
+    PERMISSIONS.EMPLOYEES_MANAGE_ALL,
+    PERMISSIONS.EMPLOYEES_MANAGE_DEPARTMENT,
+  ),
+  validateParams(userIdParamsSchema),
+  resendInvitation,
+);
+
+usersRouter.delete(
+  "/:id/invitation",
+  requireAnyPermission(
+    PERMISSIONS.EMPLOYEES_MANAGE_ALL,
+    PERMISSIONS.EMPLOYEES_MANAGE_DEPARTMENT,
+  ),
+  validateParams(userIdParamsSchema),
+  revokeInvitation,
+);
+
+usersRouter.post(
+  "/:id/password-reset",
+  requireAnyPermission(
+    PERMISSIONS.EMPLOYEES_MANAGE_ALL,
+    PERMISSIONS.EMPLOYEES_MANAGE_DEPARTMENT,
+  ),
+  validateParams(userIdParamsSchema),
+  sendPasswordReset,
 );

@@ -75,3 +75,31 @@ export function taskSnapshot(task: TaskSnapshotSource): Record<string, unknown> 
     warehouseReference: task.warehouseReference,
   };
 }
+
+export interface TaskReportSnapshotSource {
+  id: string;
+  assignmentId: string;
+  submittedBy: string;
+  version: number;
+  workPerformed: string;
+  challenges: string | null;
+  accomplishments: string | null;
+  remarks: string | null;
+  submittedAt: Date;
+}
+
+export function taskReportSnapshot(
+  report: TaskReportSnapshotSource,
+): Record<string, unknown> {
+  return {
+    id: report.id,
+    assignmentId: report.assignmentId,
+    submittedBy: report.submittedBy,
+    version: report.version,
+    workPerformed: report.workPerformed,
+    challenges: report.challenges,
+    accomplishments: report.accomplishments,
+    remarks: report.remarks,
+    submittedAt: toIso(report.submittedAt),
+  };
+}

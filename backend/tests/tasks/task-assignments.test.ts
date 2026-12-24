@@ -417,6 +417,7 @@ describe("PATCH /api/v1/assignments/:id", () => {
       responsibilityDescription: "New description",
       assignmentType: "individual",
       status: "assigned",
+      progressPercent: 0,
     });
 
     const historyRows = await db

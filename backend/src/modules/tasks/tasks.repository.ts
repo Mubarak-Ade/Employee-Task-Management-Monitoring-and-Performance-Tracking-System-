@@ -18,7 +18,13 @@ import type {
   TaskStatus,
 } from "../../db/schema/enums.js";
 import { taskAssignments, tasks, users } from "../../db/schema/index.js";
-import { ACTIVE_ASSIGNMENT_STATUSES } from "./task-assignment-rules.js";
+import { ACTIVE_ASSIGNMENT_STATUSES } from "../task-assignments/task-assignment-rules.js";
+import { closeOpenTimersForAssignments } from "../time-tracking/open-timer-lifecycle.js";
+import {
+  notifyAssignmentCancelled,
+  notifyTaskAssigned,
+  notifyTaskDeadlineChanged,
+} from "../notifications/notification-events.js";
 import {
   insertTaskHistory,
   type TaskHistoryEntry,
@@ -44,6 +50,7 @@ export interface TaskAssignmentView {
   responsibilityDescription: string | null;
   assignmentType: AssignmentType;
   status: AssignmentStatus;
+  progressPercent: number;
   assignedAt: Date;
   startedAt: Date | null;
   completedAt: Date | null;
@@ -125,6 +132,7 @@ const taskAssignmentViewSelection = {
   responsibilityDescription: taskAssignments.responsibilityDescription,
   assignmentType: taskAssignments.assignmentType,
   status: taskAssignments.status,
+  progressPercent: taskAssignments.progressPercent,
   assignedAt: taskAssignments.assignedAt,
   startedAt: taskAssignments.startedAt,
   completedAt: taskAssignments.completedAt,
@@ -312,6 +320,14 @@ export async function createTaskWithAssignments(
 
     await insertTaskHistory(tx, history);
 
+    for (const assignment of assignments) {
+      await notifyTaskAssigned(tx, {
+        assignmentId: assignment.id,
+        employeeId: assignment.employeeId,
+        taskTitle: task.title,
+      });
+    }
+
     return { task, assignments };
   });
 }
@@ -332,6 +348,31 @@ export async function updateTask(
     }
 
     await insertTaskHistory(tx, input.history);
+
+    if (input.history.some((entry) => entry.action === "deadline_extended")) {
+      const activeAssignments = await tx
+        .select({
+          id: taskAssignments.id,
+          employeeId: taskAssignments.employeeId,
+        })
+        .from(taskAssignments)
+        .where(
+          and(
+            eq(taskAssignments.taskId, updated.id),
+            inArray(taskAssignments.status, [...ACTIVE_ASSIGNMENT_STATUSES]),
+          ),
+        );
+
+      for (const assignment of activeAssignments) {
+        await notifyTaskDeadlineChanged(tx, {
+          assignmentId: assignment.id,
+          employeeId: assignment.employeeId,
+          taskTitle: updated.title,
+          deadline: updated.currentDeadline,
+        });
+      }
+    }
+
     return updated;
   });
 }
@@ -370,6 +411,12 @@ export async function cancelTask(
       );
 
     if (activeAssignments.length > 0) {
+      await closeOpenTimersForAssignments(
+        tx,
+        activeAssignments.map((assignment) => assignment.id),
+        now,
+      );
+
       await tx
         .update(taskAssignments)
         .set({ status: "cancelled", updatedAt: now })
@@ -410,6 +457,16 @@ export async function cancelTask(
     ];
 
     await insertTaskHistory(tx, history);
+
+    for (const assignment of activeAssignments) {
+      await notifyAssignmentCancelled(tx, {
+        assignmentId: assignment.id,
+        employeeId: assignment.employeeId,
+        taskTitle: updated.title,
+        reason,
+        taskCancelled: true,
+      });
+    }
 
     return updated;
   });

@@ -55,25 +55,10 @@ async function buildAuthResult(
   };
 }
 
-export async function login(
-  input: LoginBody,
+export async function createAuthSession(
+  user: AuthenticatedUser,
   meta: RequestMeta,
 ): Promise<AuthResult> {
-  const user = await authRepository.findUserByEmail(input.email);
-
-  if (!user) {
-    throw invalidCredentialsError();
-  }
-
-  const passwordValid = await verifyPassword(
-    input.password,
-    user.passwordHash,
-  );
-
-  if (!passwordValid || !user.isActive) {
-    throw invalidCredentialsError();
-  }
-
   const refreshToken = generateRefreshToken();
   const sessionId = await authRepository.createSession({
     userId: user.id,
@@ -83,7 +68,26 @@ export async function login(
     ipAddress: meta.ipAddress,
   });
 
-  return buildAuthResult(
+  return buildAuthResult(user, sessionId, refreshToken);
+}
+
+export async function login(
+  input: LoginBody,
+  meta: RequestMeta,
+): Promise<AuthResult> {
+  const user = await authRepository.findUserByEmail(input.email);
+
+  if (!user || !user.passwordHash) {
+    throw invalidCredentialsError();
+  }
+
+  const passwordValid = await verifyPassword(input.password, user.passwordHash);
+
+  if (!passwordValid || !user.isActive) {
+    throw invalidCredentialsError();
+  }
+
+  return createAuthSession(
     {
       id: user.id,
       firstName: user.firstName,
@@ -92,8 +96,7 @@ export async function login(
       role: user.role,
       departmentId: user.departmentId,
     },
-    sessionId,
-    refreshToken,
+    meta,
   );
 }
 

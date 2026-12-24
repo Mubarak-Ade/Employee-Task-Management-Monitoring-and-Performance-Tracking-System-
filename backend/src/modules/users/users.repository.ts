@@ -15,18 +15,22 @@ import { users } from "../../db/schema/index.js";
 
 export type UserRow = typeof users.$inferSelect;
 
-export type PublicUser = Pick<
-  UserRow,
-  | "id"
-  | "firstName"
-  | "lastName"
-  | "email"
-  | "role"
-  | "departmentId"
-  | "isActive"
-  | "createdAt"
-  | "updatedAt"
->;
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export interface PublicUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: UserRole;
+  departmentId: string | null;
+  isActive: boolean;
+  hasPassword: boolean;
+  invitationPending: boolean;
+  invitationExpiresAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 export const publicUserSelection = {
   id: users.id,
@@ -36,6 +40,23 @@ export const publicUserSelection = {
   role: users.role,
   departmentId: users.departmentId,
   isActive: users.isActive,
+  hasPassword: sql<boolean>`("users"."password_hash" is not null)`,
+  invitationPending: sql<boolean>`exists (
+    select 1 from "account_tokens"
+    where "account_tokens"."user_id" = "users"."id"
+      and "account_tokens"."type" = 'invitation'
+      and "account_tokens"."used_at" is null
+      and "account_tokens"."revoked_at" is null
+      and "account_tokens"."expires_at" > now()
+  )`,
+  invitationExpiresAt: sql<Date | null>`(
+    select max("account_tokens"."expires_at") from "account_tokens"
+    where "account_tokens"."user_id" = "users"."id"
+      and "account_tokens"."type" = 'invitation'
+      and "account_tokens"."used_at" is null
+      and "account_tokens"."revoked_at" is null
+      and "account_tokens"."expires_at" > now()
+  )`,
   createdAt: users.createdAt,
   updatedAt: users.updatedAt,
 } as const;
@@ -59,7 +80,7 @@ export interface CreateUserRecord {
   firstName: string;
   lastName: string;
   email: string;
-  passwordHash: string;
+  passwordHash: string | null;
   role: UserRole;
   departmentId: string | null;
   isActive: boolean;
@@ -175,11 +196,13 @@ export async function findUserByEmailAny(
   return rows[0];
 }
 
-export async function createUser(input: CreateUserRecord): Promise<PublicUser> {
-  const [created] = await db
-    .insert(users)
-    .values(input)
-    .returning(publicUserSelection);
+export async function createUser(
+  input: CreateUserRecord,
+  tx?: Transaction,
+): Promise<PublicUser> {
+  const [created] = tx
+    ? await tx.insert(users).values(input).returning(publicUserSelection)
+    : await db.insert(users).values(input).returning(publicUserSelection);
 
   if (!created) {
     throw new Error("Failed to create user");

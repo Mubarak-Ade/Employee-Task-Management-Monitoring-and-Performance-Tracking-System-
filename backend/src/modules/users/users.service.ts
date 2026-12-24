@@ -1,6 +1,8 @@
+import { db } from "../../db/index.js";
 import { AppError } from "../../shared/errors/app-error.js";
 import type { PaginationMeta } from "../../shared/http/api-response.js";
 import { isUniqueViolation } from "../../shared/utils/postgres-errors.js";
+import * as accountLifecycle from "../auth/account-lifecycle.service.js";
 import { PERMISSIONS, roleHasPermission } from "../auth/auth.permissions.js";
 import { canManageEmployee, canViewEmployee } from "../auth/auth.policies.js";
 import { hashPassword } from "../auth/auth.password.js";
@@ -18,6 +20,10 @@ import type { PublicUser, UserViewScope } from "./users.repository.js";
 export interface PaginatedUsers {
   users: PublicUser[];
   pagination: PaginationMeta;
+}
+
+export interface CreatedUser extends PublicUser {
+  activationUrl?: string;
 }
 
 function forbidden(message = "You do not have permission to perform this action"): AppError {
@@ -133,7 +139,7 @@ export async function getUser(
 export async function createUser(
   actor: AuthenticatedUser,
   input: CreateUserBody,
-): Promise<PublicUser> {
+): Promise<CreatedUser> {
   const isSuperAdminActor = actor.role === "super_admin";
 
   if (
@@ -179,6 +185,45 @@ export async function createUser(
   }
 
   await assertEmailAvailable(input.email);
+
+  if (input.password === undefined) {
+    const now = new Date();
+    try {
+      const { userId, activationUrl } = await db.transaction(async (tx) => {
+        const created = await usersRepository.createUser(
+          {
+            firstName: input.firstName,
+            lastName: input.lastName,
+            email: input.email,
+            passwordHash: null,
+            role,
+            departmentId,
+            isActive: true,
+          },
+          tx,
+        );
+        const invitation = await accountLifecycle.issueInvitation(
+          tx,
+          created,
+          actor.id,
+          now,
+        );
+        return { userId: created.id, activationUrl: invitation.activationUrl };
+      });
+
+      const user = await usersRepository.findUserById(userId);
+      if (!user) {
+        throw userNotFound();
+      }
+      return { ...user, activationUrl };
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw emailInUse();
+      }
+      throw err;
+    }
+  }
+
   const passwordHash = await hashPassword(input.password);
 
   try {
@@ -197,6 +242,74 @@ export async function createUser(
     }
     throw err;
   }
+}
+
+async function findManageableTarget(
+  actor: AuthenticatedUser,
+  userId: string,
+): Promise<PublicUser> {
+  const target = await usersRepository.findUserById(userId);
+  if (!target) {
+    throw userNotFound();
+  }
+
+  if (
+    !canManageEmployee(actor, {
+      id: target.id,
+      departmentId: target.departmentId,
+      role: target.role,
+    })
+  ) {
+    throw forbidden("You do not have permission to manage this employee");
+  }
+
+  return target;
+}
+
+export async function resendInvitation(
+  actor: AuthenticatedUser,
+  userId: string,
+): Promise<accountLifecycle.InvitationLink> {
+  const target = await findManageableTarget(actor, userId);
+
+  if (target.hasPassword) {
+    throw new AppError(
+      409,
+      "ACCOUNT_ALREADY_ACTIVATED",
+      "This employee has already activated their account",
+    );
+  }
+
+  return db.transaction((tx) =>
+    accountLifecycle.issueInvitation(tx, target, actor.id),
+  );
+}
+
+export async function revokeInvitation(
+  actor: AuthenticatedUser,
+  userId: string,
+): Promise<void> {
+  const target = await findManageableTarget(actor, userId);
+  await accountLifecycle.revokeInvitation(target.id);
+}
+
+export async function sendPasswordReset(
+  actor: AuthenticatedUser,
+  userId: string,
+): Promise<accountLifecycle.PasswordResetLink> {
+  const target = await findManageableTarget(actor, userId);
+
+  if (!target.hasPassword) {
+    throw new AppError(
+      409,
+      "ACCOUNT_NOT_ACTIVATED",
+      "This employee has not activated their account yet",
+    );
+  }
+
+  return db.transaction((tx) =>
+    accountLifecycle.issuePasswordReset(tx, target, actor.id),
+  );
 }
 
 export async function updateUser(
@@ -322,8 +435,24 @@ export async function updateUser(
     throw userNotFound();
   }
 
+  const shouldRevokeTokens =
+    input.password !== undefined ||
+    (input.isActive === false && target.isActive);
+
+  if (shouldRevokeTokens) {
+    await accountLifecycle.revokePendingTokensForUser(target.id);
+  }
+
   if (shouldRevokeSessions) {
     await authRepository.revokeSessionsForUser(target.id);
+  }
+
+  if (shouldRevokeTokens) {
+    const refreshed = await usersRepository.findUserById(target.id);
+    if (!refreshed) {
+      throw userNotFound();
+    }
+    return refreshed;
   }
 
   return updated;

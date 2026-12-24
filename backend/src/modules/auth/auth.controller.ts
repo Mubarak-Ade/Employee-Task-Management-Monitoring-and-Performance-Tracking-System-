@@ -6,9 +6,16 @@ import {
   getRefreshTokenFromCookie,
   setRefreshTokenCookie,
 } from "./auth.cookie.js";
+import * as accountLifecycle from "./account-lifecycle.service.js";
 import { getPermissionsForRole } from "./auth.permissions.js";
 import * as authService from "./auth.service.js";
-import type { LoginBody } from "./auth.schemas.js";
+import type {
+  AccountTokenParams,
+  ActivateAccountBody,
+  ForgotPasswordBody,
+  LoginBody,
+  ResetPasswordBody,
+} from "./auth.schemas.js";
 import type { RequestMeta } from "./auth.types.js";
 
 function getRequestMeta(req: Request): RequestMeta {
@@ -68,4 +75,58 @@ export function me(req: Request, res: Response): void {
     user: req.user,
     permissions: [...getPermissionsForRole(req.user!.role)],
   });
+}
+
+export async function getActivationInfo(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const { token } = req.validatedParams as AccountTokenParams;
+  const info = await accountLifecycle.getActivationInfo(token);
+  sendSuccess(res, info);
+}
+
+export async function activateAccount(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const body = req.body as ActivateAccountBody;
+  const result = await accountLifecycle.activateAccount(
+    body.token,
+    body.password,
+    getRequestMeta(req),
+  );
+  setRefreshTokenCookie(res, result.refreshToken);
+  sendSuccess(res, result.response);
+}
+
+export async function forgotPassword(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const body = req.body as ForgotPasswordBody;
+  await accountLifecycle.requestPasswordReset(body.email);
+  sendSuccess(
+    res,
+    { message: "If an account exists for that email, a message has been sent." },
+    { status: 202 },
+  );
+}
+
+export async function getPasswordResetInfo(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const { token } = req.validatedParams as AccountTokenParams;
+  const info = await accountLifecycle.getPasswordResetInfo(token);
+  sendSuccess(res, info);
+}
+
+export async function resetPassword(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const body = req.body as ResetPasswordBody;
+  await accountLifecycle.resetPassword(body.token, body.password);
+  sendNoContent(res);
 }

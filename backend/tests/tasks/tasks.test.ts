@@ -212,6 +212,7 @@ describe("POST /api/v1/tasks", () => {
       assignedBy: supervisorA.id,
       assignmentType: "individual",
       status: "assigned",
+      progressPercent: 0,
       responsibilityTitle: "Draft documents",
       startedAt: null,
       completedAt: null,

@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
+  check,
   index,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -32,6 +34,7 @@ export const taskAssignments = pgTable(
     responsibilityDescription: text("responsibility_description"),
     assignmentType: assignmentType("assignment_type").notNull(),
     status: assignmentStatus("status").notNull().default("assigned"),
+    progressPercent: smallint("progress_percent").notNull().default(0),
     assignedAt: timestamp("assigned_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -45,6 +48,10 @@ export const taskAssignments = pgTable(
       .defaultNow(),
   },
   (table) => [
+    check(
+      "task_assignments_progress_percent_check",
+      sql`${table.progressPercent} >= 0 AND ${table.progressPercent} <= 100`,
+    ),
     index("task_assignments_employee_status_idx").on(
       table.employeeId,
       table.status,
@@ -53,6 +60,11 @@ export const taskAssignments = pgTable(
       table.taskId,
       table.employeeId,
     ),
+    index("task_assignments_employee_assigned_at_idx").on(
+      table.employeeId,
+      table.assignedAt,
+    ),
+    index("task_assignments_assigned_at_idx").on(table.assignedAt),
     uniqueIndex("task_assignments_active_employee_idx")
       .on(table.taskId, table.employeeId)
       .where(

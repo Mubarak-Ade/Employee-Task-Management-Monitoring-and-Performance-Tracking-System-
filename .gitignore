@@ -8,6 +8,8 @@ build/
 
 # Tests and coverage
 coverage/
+frontend/test-results/
+frontend/playwright-report/
 
 # Environment files (keep examples)
 .env
@@ -31,3 +33,10 @@ docs/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Local attachment uploads
+.uploads/
+.uploads-test/
+
+.rederive
+.agents
