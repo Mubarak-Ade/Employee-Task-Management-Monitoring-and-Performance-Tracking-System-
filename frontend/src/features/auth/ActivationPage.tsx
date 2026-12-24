@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -10,8 +9,10 @@ import { AuthLayout } from "@/app/layouts/AuthLayout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { getActivationInfo } from "@/features/auth/api";
-import { useActivateAccountMutation } from "@/features/auth/queries";
+import {
+  useActivateAccountMutation,
+  useActivationInfoQuery,
+} from "@/features/auth/queries";
 import { usePageTitle } from "@/hooks";
 import { errorMessage } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
@@ -48,12 +49,7 @@ export function ActivationPage() {
     }
   }, [token]);
 
-  const infoQuery = useQuery({
-    queryKey: ["auth", "activation", token],
-    queryFn: () => getActivationInfo(token),
-    enabled: Boolean(token),
-    retry: false,
-  });
+  const infoQuery = useActivationInfoQuery(token);
 
   const {
     register,

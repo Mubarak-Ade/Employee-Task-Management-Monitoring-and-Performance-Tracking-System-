@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -11,9 +10,9 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import {
-  getPasswordResetInfo,
-  resetPasswordRequest,
-} from "@/features/auth/api";
+  usePasswordResetInfoQuery,
+  useResetPasswordMutation,
+} from "@/features/auth/queries";
 import { usePageTitle } from "@/hooks";
 import { errorMessage } from "@/lib/utils";
 
@@ -48,12 +47,7 @@ export function ResetPasswordPage() {
     }
   }, [token]);
 
-  const infoQuery = useQuery({
-    queryKey: ["auth", "password-reset", token],
-    queryFn: () => getPasswordResetInfo(token),
-    enabled: Boolean(token),
-    retry: false,
-  });
+  const infoQuery = usePasswordResetInfoQuery(token);
 
   const {
     register,
@@ -64,14 +58,11 @@ export function ResetPasswordPage() {
     defaultValues: { password: "", confirmPassword: "" },
   });
 
-  const mutation = useMutation({
-    mutationFn: (password: string) =>
-      resetPasswordRequest({ token, password }),
-  });
+  const mutation = useResetPasswordMutation();
 
   const onSubmit = handleSubmit((values) => {
     setServerError(null);
-    mutation.mutate(values.password, {
+    mutation.mutate({ token, password: values.password }, {
       onError: (error) => {
         setServerError(
           errorMessage(error, "We could not reset your password. Please try again."),

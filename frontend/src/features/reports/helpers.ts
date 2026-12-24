@@ -48,6 +48,10 @@ export interface AssignmentLabel {
   responsibilityTitle: string | null;
 }
 
+export type VersionReviewWithNumber = DailyReportVersion["reviews"][number] & {
+  version: number;
+};
+
 export function reportSummaryText(report: DailyReportListItem): string {
   return report.latestVersion?.accomplishments?.trim() || "";
 }

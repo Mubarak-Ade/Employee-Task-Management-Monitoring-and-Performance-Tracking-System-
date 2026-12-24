@@ -2,8 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   activateAccountRequest,
   forgotPasswordRequest,
+  getActivationInfo,
+  getPasswordResetInfo,
   loginRequest,
   logoutRequest,
+  resetPasswordRequest,
 } from "@/features/auth/api";
 import { queryKeys } from "@/lib/api/keys";
 import { restoreSession } from "@/lib/api/session";
@@ -18,6 +21,36 @@ export interface LoginCredentials {
 export interface ActivationCredentials {
   token: string;
   password: string;
+}
+
+export interface PasswordResetCredentials {
+  token: string;
+  password: string;
+}
+
+export function useActivationInfoQuery(token: string) {
+  return useQuery({
+    queryKey: ["auth", "activation", token],
+    queryFn: () => getActivationInfo(token),
+    enabled: Boolean(token),
+    retry: false,
+  });
+}
+
+export function usePasswordResetInfoQuery(token: string) {
+  return useQuery({
+    queryKey: ["auth", "password-reset", token],
+    queryFn: () => getPasswordResetInfo(token),
+    enabled: Boolean(token),
+    retry: false,
+  });
+}
+
+export function useResetPasswordMutation() {
+  return useMutation({
+    mutationFn: ({ token, password }: PasswordResetCredentials) =>
+      resetPasswordRequest({ token, password }),
+  });
 }
 
 function clearNonAuthQueries(queryClient: ReturnType<typeof useQueryClient>): void {
