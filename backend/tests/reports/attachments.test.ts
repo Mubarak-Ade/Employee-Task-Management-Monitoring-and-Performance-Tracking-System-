@@ -2,7 +2,7 @@ import path from "node:path";
 import { readdir, readFile, rm } from "node:fs/promises";
 import request from "supertest";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app/app.js";
 import { env } from "../../src/app/config/env.js";
 import { db, pool } from "../../src/db/index.js";
@@ -13,7 +13,12 @@ import {
 } from "../../src/db/schema/index.js";
 import { hashPassword } from "../../src/modules/auth/auth.password.js";
 import {
+  CloudinaryFileStorage,
+  createFileStorage,
+  LocalFileStorage,
   setFileStorageForTests,
+  type CloudinaryClient,
+  type CloudinaryStorageConfig,
   type FileStorage,
 } from "../../src/modules/attachments/storage.js";
 import {
@@ -807,7 +812,7 @@ describe("attachment linking into task reports and daily drafts", () => {
       const uploaded = await uploadFile(tokens.staffA1, PDF_BUFFER);
       expect(uploaded.status).toBe(201);
       expect(puts).toHaveLength(1);
-      expect(puts[0]?.key).toMatch(/^attachments\//);
+      expect(puts[0]?.key).toMatch(/^attachments\/[0-9a-f-]+\.pdf$/);
       expect(puts[0]?.contentType).toBe("application/pdf");
 
       const download = await request(app)
@@ -816,8 +821,8 @@ describe("attachment linking into task reports and daily drafts", () => {
       expect(download.status).toBe(200);
       expect(download.body.success).toBe(true);
       expect(download.body.data).toEqual({
-        url: `https://signed.example/${env.S3_SIGNED_URL_TTL_SECONDS}/${puts[0]!.key}`,
-        expiresInSeconds: env.S3_SIGNED_URL_TTL_SECONDS,
+        url: `https://signed.example/${env.CLOUDINARY_SIGNED_URL_TTL_SECONDS}/${puts[0]!.key}`,
+        expiresInSeconds: env.CLOUDINARY_SIGNED_URL_TTL_SECONDS,
       });
 
       const deleted = await deleteAttachment(
@@ -829,5 +834,239 @@ describe("attachment linking into task reports and daily drafts", () => {
     } finally {
       setFileStorageForTests(null);
     }
+  });
+});
+
+describe("file storage adapters", () => {
+  const cloudinaryConfig: CloudinaryStorageConfig = {
+    cloudName: "test-cloud",
+    apiKey: "test-key",
+    apiSecret: "test-secret",
+  };
+
+  function createFakeCloudinaryClient() {
+    const uploadOptions: Array<Record<string, unknown>> = [];
+    const uploadedBodies: Buffer[] = [];
+    const upload_stream = vi.fn(
+      (
+        uploadConfig: Record<string, unknown>,
+        callback: (error: unknown, result?: { public_id?: string }) => void,
+      ) => {
+        uploadOptions.push(uploadConfig);
+        return {
+          end(chunk?: Buffer) {
+            uploadedBodies.push(Buffer.from(chunk ?? []));
+            callback(undefined, { public_id: String(uploadConfig.public_id) });
+          },
+        };
+      },
+    );
+    const destroy = vi.fn().mockResolvedValue({ result: "ok" });
+    const private_download_url = vi.fn(
+      (
+        publicId: string,
+        format: string,
+        downloadOptions: Record<string, unknown>,
+      ) =>
+        `https://api.cloudinary.com/v1_1/${String(downloadOptions.cloud_name)}/raw/download?public_id=${encodeURIComponent(publicId)}&format=${format}&expires_at=${String(downloadOptions.expires_at)}`,
+    );
+    const client: CloudinaryClient = {
+      uploader: {
+        upload_stream: upload_stream as CloudinaryClient["uploader"]["upload_stream"],
+        destroy,
+      },
+      utils: {
+        private_download_url:
+          private_download_url as CloudinaryClient["utils"]["private_download_url"],
+      },
+    };
+
+    return {
+      client,
+      upload_stream,
+      destroy,
+      private_download_url,
+      uploadOptions,
+      uploadedBodies,
+    };
+  }
+
+  it("selects local and Cloudinary storage drivers", () => {
+    expect(createFileStorage("local")).toBeInstanceOf(LocalFileStorage);
+    expect(createFileStorage("cloudinary", cloudinaryConfig)).toBeInstanceOf(
+      CloudinaryFileStorage,
+    );
+    expect(() => createFileStorage("s3")).toThrow(
+      "Unsupported storage driver: s3",
+    );
+  });
+
+  it("uploads raw authenticated assets and deletes them by public ID", async () => {
+    const { client, destroy, uploadOptions, uploadedBodies } =
+      createFakeCloudinaryClient();
+    const storage = new CloudinaryFileStorage(cloudinaryConfig, client);
+
+    await storage.putObject({
+      key: "attachments/test-id.pdf",
+      body: PDF_BUFFER,
+      contentType: "application/pdf",
+    });
+
+    expect(uploadOptions).toEqual([
+      {
+        cloud_name: cloudinaryConfig.cloudName,
+        api_key: cloudinaryConfig.apiKey,
+        api_secret: cloudinaryConfig.apiSecret,
+        resource_type: "raw",
+        type: "authenticated",
+        public_id: "attachments/test-id.pdf",
+        overwrite: false,
+        filename: "test-id.pdf",
+      },
+    ]);
+    expect(uploadedBodies).toHaveLength(1);
+    expect(uploadedBodies[0]?.equals(PDF_BUFFER)).toBe(true);
+
+    await storage.deleteObject("attachments/test-id.pdf");
+
+    expect(destroy).toHaveBeenCalledWith("attachments/test-id.pdf", {
+      cloud_name: cloudinaryConfig.cloudName,
+      api_key: cloudinaryConfig.apiKey,
+      api_secret: cloudinaryConfig.apiSecret,
+      resource_type: "raw",
+      type: "authenticated",
+      invalidate: true,
+    });
+  });
+
+  it("rejects upload errors and unexpected public IDs", async () => {
+    const uploadError = new Error("Cloudinary upload failed");
+    const errorClient: CloudinaryClient = {
+      uploader: {
+        upload_stream(_options, callback) {
+          return { end: () => callback(uploadError) };
+        },
+        destroy: vi.fn(),
+      },
+      utils: { private_download_url: vi.fn() },
+    };
+    const errorStorage = new CloudinaryFileStorage(
+      cloudinaryConfig,
+      errorClient,
+    );
+    await expect(
+      errorStorage.putObject({
+        key: "attachments/test-id.pdf",
+        body: PDF_BUFFER,
+        contentType: "application/pdf",
+      }),
+    ).rejects.toThrow("Cloudinary upload failed");
+
+    const mismatchClient: CloudinaryClient = {
+      uploader: {
+        upload_stream(_options, callback) {
+          return {
+            end: () =>
+              callback(undefined, { public_id: "attachments/other.pdf" }),
+          };
+        },
+        destroy: vi.fn(),
+      },
+      utils: { private_download_url: vi.fn() },
+    };
+    const mismatchStorage = new CloudinaryFileStorage(
+      cloudinaryConfig,
+      mismatchClient,
+    );
+    await expect(
+      mismatchStorage.putObject({
+        key: "attachments/test-id.pdf",
+        body: PDF_BUFFER,
+        contentType: "application/pdf",
+      }),
+    ).rejects.toThrow(
+      'Cloudinary uploaded unexpected public ID "attachments/other.pdf"',
+    );
+  });
+
+  it("creates expiring signed download URLs without network access", async () => {
+    const { client, private_download_url } = createFakeCloudinaryClient();
+    const storage = new CloudinaryFileStorage(cloudinaryConfig, client);
+
+    expect(storage.getObjectStream).toBeUndefined();
+
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+      const signedUrl = await storage.getSignedUrl(
+        "attachments/test-id.pdf",
+        300,
+      );
+      const expectedExpiresAt =
+        Math.floor(Date.parse("2026-01-01T00:00:00.000Z") / 1000) + 300;
+
+      expect(private_download_url).toHaveBeenCalledWith(
+        "attachments/test-id.pdf",
+        "pdf",
+        {
+          cloud_name: cloudinaryConfig.cloudName,
+          api_key: cloudinaryConfig.apiKey,
+          api_secret: cloudinaryConfig.apiSecret,
+          resource_type: "raw",
+          type: "authenticated",
+          expires_at: expectedExpiresAt,
+          attachment: true,
+        },
+      );
+      const parsed = new URL(signedUrl);
+      expect(parsed.searchParams.get("public_id")).toBe(
+        "attachments/test-id.pdf",
+      );
+      expect(parsed.searchParams.get("format")).toBe("pdf");
+      expect(parsed.searchParams.get("expires_at")).toBe(
+        String(expectedExpiresAt),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rejects incomplete Cloudinary configuration and invalid storage keys", async () => {
+    expect(
+      () =>
+        new CloudinaryFileStorage({
+          ...cloudinaryConfig,
+          cloudName: "",
+          apiSecret: " ",
+        }),
+    ).toThrow(
+      "Cloudinary storage requires cloudName, apiSecret to be configured",
+    );
+
+    const { client } = createFakeCloudinaryClient();
+    const storage = new CloudinaryFileStorage(cloudinaryConfig, client);
+
+    await expect(
+      storage.putObject({
+        key: " ",
+        body: PDF_BUFFER,
+        contentType: "application/pdf",
+      }),
+    ).rejects.toThrow("Invalid storage key");
+    await expect(
+      storage.putObject({
+        key: "attachments/test-id",
+        body: PDF_BUFFER,
+        contentType: "application/pdf",
+      }),
+    ).rejects.toThrow(
+      "Cloudinary storage keys must include a file extension",
+    );
+    await expect(storage.getSignedUrl("", 300)).rejects.toThrow(
+      "Invalid storage key",
+    );
+    await expect(storage.deleteObject(" ")).rejects.toThrow(
+      "Invalid storage key",
+    );
   });
 });

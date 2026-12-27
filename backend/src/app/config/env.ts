@@ -34,6 +34,14 @@ const timezone = makeValidator<string>((input) => {
   return input;
 });
 
+const cookieSameSite = makeValidator<"lax" | "strict" | "none">((input) => {
+  const normalized = input.trim().toLowerCase();
+  if (normalized !== "lax" && normalized !== "strict" && normalized !== "none") {
+    throw new EnvError('Expected one of "lax", "strict" or "none"');
+  }
+  return normalized;
+});
+
 const parsedEnv = cleanEnv(process.env, {
   NODE_ENV: str({
     choices: ["development", "test", "production"],
@@ -63,6 +71,14 @@ const parsedEnv = cleanEnv(process.env, {
     default: 7 * 24 * 60 * 60,
     desc: "Refresh token/session lifetime in seconds",
   }),
+  REFRESH_TOKEN_COOKIE_SAMESITE: cookieSameSite({
+    default: "lax",
+    desc: "SameSite attribute for the refresh token cookie; use 'none' with HTTPS when the frontend and API are on different sites",
+  }),
+  CORS_ORIGINS: str({
+    default: "",
+    desc: "Comma-separated list of allowed frontend origins for credentialed cross-origin requests",
+  }),
   APP_TIMEZONE: timezone({
     default: "UTC",
     desc: "IANA timezone used for report calendar dates",
@@ -80,7 +96,7 @@ const parsedEnv = cleanEnv(process.env, {
     desc: "Password reset link lifetime in minutes",
   }),
   STORAGE_DRIVER: str({
-    choices: ["local", "s3"],
+    choices: ["local", "cloudinary"],
     default: "local",
     desc: "Attachment storage driver",
   }),
@@ -97,29 +113,21 @@ const parsedEnv = cleanEnv(process.env, {
       "application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     desc: "Comma-separated list of allowed attachment MIME types",
   }),
-  S3_ENDPOINT: str({
+  CLOUDINARY_CLOUD_NAME: str({
     default: "",
-    desc: "S3-compatible endpoint URL",
+    desc: "Cloudinary cloud name",
   }),
-  S3_REGION: str({
+  CLOUDINARY_API_KEY: str({
     default: "",
-    desc: "S3 region",
+    desc: "Cloudinary API key",
   }),
-  S3_BUCKET: str({
+  CLOUDINARY_API_SECRET: str({
     default: "",
-    desc: "S3 attachment bucket",
+    desc: "Cloudinary API secret",
   }),
-  S3_ACCESS_KEY_ID: str({
-    default: "",
-    desc: "S3 access key id",
-  }),
-  S3_SECRET_ACCESS_KEY: str({
-    default: "",
-    desc: "S3 secret access key",
-  }),
-  S3_SIGNED_URL_TTL_SECONDS: positiveInt({
+  CLOUDINARY_SIGNED_URL_TTL_SECONDS: positiveInt({
     default: 300,
-    desc: "Lifetime of S3 signed download URLs in seconds",
+    desc: "Lifetime of Cloudinary signed download URLs in seconds",
   }),
   MAIL_DRIVER: str({
     choices: ["log", "smtp"],
@@ -180,20 +188,51 @@ const parsedEnv = cleanEnv(process.env, {
   }),
 });
 
-if (parsedEnv.STORAGE_DRIVER === "s3") {
+if (parsedEnv.CORS_ORIGINS.trim().length > 0) {
+  for (const entry of parsedEnv.CORS_ORIGINS.split(",")) {
+    const origin = entry.trim().replace(/\/+$/, "");
+    if (origin.length === 0) {
+      continue;
+    }
+
+    if (origin === "*") {
+      throw new Error(
+        'CORS_ORIGINS must list explicit origins; wildcard "*" is not allowed with credentialed requests',
+      );
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error(
+        `CORS_ORIGINS entry "${entry.trim()}" must be a valid origin such as https://app.example.com`,
+      );
+    }
+
+    if (
+      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+      parsed.origin !== origin
+    ) {
+      throw new Error(
+        `CORS_ORIGINS entry "${entry.trim()}" must be an origin without a path, query or fragment`,
+      );
+    }
+  }
+}
+
+if (parsedEnv.STORAGE_DRIVER === "cloudinary") {
   const missing = (
     [
-      "S3_ENDPOINT",
-      "S3_REGION",
-      "S3_BUCKET",
-      "S3_ACCESS_KEY_ID",
-      "S3_SECRET_ACCESS_KEY",
+      "CLOUDINARY_CLOUD_NAME",
+      "CLOUDINARY_API_KEY",
+      "CLOUDINARY_API_SECRET",
     ] as const
   ).filter((key) => parsedEnv[key].trim().length === 0);
 
   if (missing.length > 0) {
     throw new Error(
-      `STORAGE_DRIVER=s3 requires ${missing.join(", ")} to be configured`,
+      `STORAGE_DRIVER=cloudinary requires ${missing.join(", ")} to be configured`,
     );
   }
 }

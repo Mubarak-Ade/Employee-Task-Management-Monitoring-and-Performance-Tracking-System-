@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: etms-backend
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci && npm run build --workspace backend
+    startCommand: npm run start --workspace backend
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - backend/**
+        - package.json
+        - package-lock.json
+    envVars:
+      - key: NODE_VERSION
+        value: "24.21.0"
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: APP_TIMEZONE
+        value: UTC
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: REFRESH_TOKEN_COOKIE_SAMESITE
+        value: "none"
+      - key: CORS_ORIGINS
+        value: https://employee-task-management-system-beige.vercel.app
+      - key: APP_PUBLIC_URL
+        value: https://employee-task-management-system-beige.vercel.app
+      - key: STORAGE_DRIVER
+        value: cloudinary
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: MAIL_DRIVER
+        value: log
+      - key: EMAIL_WORKER_ENABLED
+        value: "true"
+      - key: DEADLINE_REMINDER_ENABLED
+        value: "true"

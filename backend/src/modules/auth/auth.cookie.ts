@@ -4,11 +4,21 @@ import { env } from "../../app/config/env.js";
 export const REFRESH_TOKEN_COOKIE = "refresh_token";
 export const REFRESH_TOKEN_COOKIE_PATH = "/api/v1/auth";
 
-function getBaseCookieOptions(): CookieOptions {
+export type RefreshTokenCookieSameSite = "lax" | "strict" | "none";
+
+export function getRefreshCookieOptions(
+  overrides: {
+    nodeEnv?: string;
+    sameSite?: RefreshTokenCookieSameSite;
+  } = {},
+): CookieOptions {
+  const nodeEnv = overrides.nodeEnv ?? env.NODE_ENV;
+  const sameSite = overrides.sameSite ?? env.REFRESH_TOKEN_COOKIE_SAMESITE;
+
   return {
     httpOnly: true,
-    secure: env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: nodeEnv === "production" || sameSite === "none",
+    sameSite,
     path: REFRESH_TOKEN_COOKIE_PATH,
   };
 }
@@ -18,13 +28,13 @@ export function setRefreshTokenCookie(
   refreshToken: string,
 ): void {
   res.cookie(REFRESH_TOKEN_COOKIE, refreshToken, {
-    ...getBaseCookieOptions(),
+    ...getRefreshCookieOptions(),
     maxAge: env.REFRESH_TOKEN_TTL_SECONDS * 1000,
   });
 }
 
 export function clearRefreshTokenCookie(res: Response): void {
-  res.clearCookie(REFRESH_TOKEN_COOKIE, getBaseCookieOptions());
+  res.clearCookie(REFRESH_TOKEN_COOKIE, getRefreshCookieOptions());
 }
 
 export function getRefreshTokenFromCookie(req: Request): string | undefined {

@@ -96,7 +96,7 @@ export async function uploadAttachment(
   }
 
   const fileName = sanitizeFileName(file.originalname);
-  const storageKey = `attachments/${randomUUID()}`;
+  const storageKey = `attachments/${randomUUID()}.${detectedType.ext}`;
   const storage = getFileStorage();
 
   await storage.putObject({
@@ -182,12 +182,12 @@ export async function downloadAttachment(
 
   const url = await storage.getSignedUrl(
     attachment.storageKey,
-    env.S3_SIGNED_URL_TTL_SECONDS,
+    env.CLOUDINARY_SIGNED_URL_TTL_SECONDS,
   );
   return {
     type: "signed_url",
     url,
-    expiresInSeconds: env.S3_SIGNED_URL_TTL_SECONDS,
+    expiresInSeconds: env.CLOUDINARY_SIGNED_URL_TTL_SECONDS,
   };
 }
 

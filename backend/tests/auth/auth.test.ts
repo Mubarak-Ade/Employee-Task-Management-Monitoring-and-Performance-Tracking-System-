@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app/app.js";
 import { db, pool } from "../../src/db/index.js";
 import { sessions, users } from "../../src/db/schema/index.js";
+import { getRefreshCookieOptions } from "../../src/modules/auth/auth.cookie.js";
 import { hashPassword } from "../../src/modules/auth/auth.password.js";
 import { hashRefreshToken } from "../../src/modules/auth/auth.tokens.js";
 
@@ -95,6 +96,39 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await pool.end();
+});
+
+describe("refresh cookie options", () => {
+  it("uses SameSite=Lax and non-Secure cookies outside production by default", () => {
+    expect(
+      getRefreshCookieOptions({ nodeEnv: "development", sameSite: "lax" }),
+    ).toEqual({
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+      path: "/api/v1/auth",
+    });
+  });
+
+  it("supports cross-site cookies with SameSite=None and Secure in production", () => {
+    expect(
+      getRefreshCookieOptions({ nodeEnv: "production", sameSite: "none" }),
+    ).toEqual({
+      httpOnly: true,
+      secure: true,
+      sameSite: "none",
+      path: "/api/v1/auth",
+    });
+    expect(
+      getRefreshCookieOptions({ nodeEnv: "production", sameSite: "lax" }),
+    ).toMatchObject({ secure: true, sameSite: "lax" });
+  });
+
+  it("always marks SameSite=None cookies as Secure", () => {
+    expect(
+      getRefreshCookieOptions({ nodeEnv: "development", sameSite: "none" }),
+    ).toMatchObject({ secure: true, sameSite: "none" });
+  });
 });
 
 describe("POST /api/v1/auth/login", () => {

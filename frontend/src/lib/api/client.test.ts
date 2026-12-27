@@ -19,6 +19,7 @@ import {
   restoreSession,
   setAccessToken,
 } from "@/lib/api/client";
+import { resolveApiBaseUrl } from "@/lib/api/http";
 import { loginRequest, logoutRequest } from "@/features/auth/api";
 
 interface AdapterResult {
@@ -100,7 +101,36 @@ beforeEach(() => {
 afterEach(() => {
   resetApiClientForTests();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
+});
+
+describe("resolveApiBaseUrl", () => {
+  it("defaults to the same-origin API path and normalizes configured URLs", () => {
+    expect(resolveApiBaseUrl(undefined)).toBe("/api/v1");
+    expect(resolveApiBaseUrl("")).toBe("/api/v1");
+    expect(resolveApiBaseUrl("   ")).toBe("/api/v1");
+    expect(resolveApiBaseUrl("/api/v1/")).toBe("/api/v1");
+    expect(resolveApiBaseUrl("https://api.example.com/api/v1/")).toBe(
+      "https://api.example.com/api/v1",
+    );
+    expect(resolveApiBaseUrl(" https://api.example.com ")).toBe(
+      "https://api.example.com",
+    );
+  });
+
+  it("configures the Axios client from VITE_API_BASE_URL", async () => {
+    vi.resetModules();
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.com/api/v1/");
+
+    const http = await import("@/lib/api/http");
+
+    expect(http.API_BASE).toBe("https://api.example.com/api/v1");
+    expect(http.apiHttp.defaults.baseURL).toBe(
+      "https://api.example.com/api/v1",
+    );
+    expect(http.apiHttp.defaults.withCredentials).toBe(true);
+  });
 });
 
 describe("buildQuery", () => {

@@ -6,6 +6,8 @@ import { logger } from "./shared/utils/logger.js";
 
 const app = createApp();
 
+export default app;
+
 async function start() {
   try {
     await checkDatabaseConnection();
@@ -17,8 +19,8 @@ async function start() {
 
   const workers =
     env.NODE_ENV === "test" ? null : startNotificationWorkers();
-  const server = app.listen(env.PORT, () => {
-    logger.info(`API listening on http://localhost:${env.PORT}`);
+  const server = app.listen(env.PORT, "0.0.0.0", () => {
+    logger.info(`API listening on http://0.0.0.0:${env.PORT}`);
   });
 
   const shutdown = (signal: NodeJS.Signals) => {
@@ -48,13 +50,15 @@ async function start() {
   process.once("SIGTERM", () => shutdown("SIGTERM"));
 }
 
-process.on("unhandledRejection", (reason) => {
-  logger.error({ err: reason }, "Unhandled promise rejection");
-});
+if (!process.env.VERCEL) {
+  process.on("unhandledRejection", (reason) => {
+    logger.error({ err: reason }, "Unhandled promise rejection");
+  });
 
-process.on("uncaughtException", (err) => {
-  logger.fatal({ err }, "Uncaught exception");
-  process.exit(1);
-});
+  process.on("uncaughtException", (err) => {
+    logger.fatal({ err }, "Uncaught exception");
+    process.exit(1);
+  });
 
-void start();
+  void start();
+}

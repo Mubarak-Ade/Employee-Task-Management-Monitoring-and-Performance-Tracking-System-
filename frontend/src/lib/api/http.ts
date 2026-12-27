@@ -3,7 +3,19 @@ import { ApiError, mapRequestError } from "./errors";
 import { isRecord, parseBody, type ApiSuccessEnvelope } from "./parse";
 import { buildQuery, type QueryParams } from "./query";
 
-export const API_BASE = "/api/v1";
+export const DEFAULT_API_BASE = "/api/v1";
+
+export function resolveApiBaseUrl(raw: string | undefined): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    return DEFAULT_API_BASE;
+  }
+
+  const normalized = trimmed.replace(/\/+$/, "");
+  return normalized.length > 0 ? normalized : DEFAULT_API_BASE;
+}
+
+export const API_BASE = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 
 export const apiHttp: AxiosInstance = axios.create({
   baseURL: API_BASE,

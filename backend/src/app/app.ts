@@ -1,4 +1,5 @@
 import express from "express";
+import { createCorsMiddleware } from "./middleware/cors.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { healthRouter } from "./routes/health.js";
@@ -28,6 +29,7 @@ export function createApp() {
 
   app.disable("x-powered-by");
   app.use(requestLogger);
+  app.use(createCorsMiddleware());
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: true }));
 
