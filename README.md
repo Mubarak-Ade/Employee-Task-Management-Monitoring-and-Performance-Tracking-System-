@@ -298,7 +298,7 @@ npm run db:seed --workspace backend
 
 The repository deploys the backend and frontend separately:
 
-- **Backend (Render):** `render.yaml` defines the `etms-backend` Node web service. It builds from the repository root with `npm ci && npm run build --workspace backend`, starts with `npm run start --workspace backend`, binds to `0.0.0.0:$PORT`, and uses `GET /health` as its Render HTTP health check.
+- **Backend (Render):** `render.yaml` defines the `etms-backend` Node web service. It builds from the repository root with `npm ci --include=dev && npm run build --workspace backend` (dev dependencies are required because Render runs with `NODE_ENV=production`), starts with `npm run start --workspace backend`, binds to `0.0.0.0:$PORT`, and uses `GET /health` as its Render HTTP health check.
 - **Frontend (Vercel):** `vercel.json` builds the Vite SPA with `npm run build --workspace frontend` and publishes `frontend/dist`, falling back unknown paths to `index.html`. Browser requests call the Render API directly using the build-time `VITE_API_BASE_URL`.
 
 Blueprint deployment steps:
