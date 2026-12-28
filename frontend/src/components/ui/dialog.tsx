@@ -16,7 +16,7 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-md border border-border bg-card text-card-foreground shadow-xl focus:outline-none",
+        "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-md border border-border bg-card text-card-foreground shadow-xl focus:outline-none [&>form]:flex [&>form]:min-h-0 [&>form]:min-w-0 [&>form]:flex-1 [&>form]:flex-col",
         className,
       )}
       {...props}
@@ -34,17 +34,17 @@ export const DialogContent = React.forwardRef<
 DialogContent.displayName = "DialogContent";
 
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1.5 border-b border-border p-5 pr-12", className)} {...props} />;
+  return <div className={cn("flex shrink-0 flex-col gap-1.5 border-b border-border p-5 pr-12", className)} {...props} />;
 }
 
 export function DialogBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex-1 overflow-y-auto p-5", className)} {...props} />;
+  return <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain p-5", className)} {...props} />;
 }
 
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-wrap items-center justify-end gap-3 border-t border-border px-5 py-4", className)}
+      className={cn("flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-border px-5 py-4", className)}
       {...props}
     />
   );

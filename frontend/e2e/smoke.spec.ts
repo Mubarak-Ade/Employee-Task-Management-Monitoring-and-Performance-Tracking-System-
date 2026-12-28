@@ -493,6 +493,30 @@ async function mockApi(
       });
     }
 
+    if (path === `/tasks/${TASK.id}` && method === "GET") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: envelope(TASK),
+      });
+    }
+
+    if (path === `/tasks/${TASK.id}/history` && method === "GET") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: envelope([]),
+      });
+    }
+
+    if (path === "/assignments/assignment-1/reports" && method === "GET") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: envelope([]),
+      });
+    }
+
     if (path === "/tasks" && method === "GET") {
       const search = (url.searchParams.get("search") ?? "").trim().toLowerCase();
       const status = url.searchParams.get("status");
@@ -1508,6 +1532,31 @@ test.describe("empts smoke flows", () => {
     await expect(page.getByLabel("To Date")).toHaveValue("");
     await expect(page.getByLabel("Status")).toHaveValue("");
     await expect(page.getByText("4 activity reports found.")).toBeVisible();
+  });
+
+  test("task report dialog scrolls its body while keeping the submit action reachable on short viewports", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 560 });
+    await mockApi(page, { authenticated: true });
+    await page.goto("/tasks/task-1");
+
+    await page.getByRole("button", { name: "Submit Report" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("heading", { name: "Submit Task Report" }),
+    ).toBeVisible();
+
+    const submit = dialog.getByRole("button", { name: "Submit Report" });
+    await expect(submit).toBeInViewport();
+
+    const chooseFiles = dialog.getByRole("button", { name: "Choose files" });
+    await chooseFiles.scrollIntoViewIfNeeded();
+    await expect(chooseFiles).toBeInViewport();
+    await expect(
+      dialog.getByRole("heading", { name: "Submit Task Report" }),
+    ).toBeInViewport();
+    await expect(submit).toBeInViewport();
   });
 
   test("unknown legacy routes render the 404 page", async ({ page }) => {
