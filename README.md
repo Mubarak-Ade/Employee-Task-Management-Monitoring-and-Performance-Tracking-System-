@@ -279,6 +279,21 @@ Account lifecycle rules:
 - Error codes: `ACCOUNT_TOKEN_INVALID` (400), `ACCOUNT_TOKEN_EXPIRED` (400), `ACCOUNT_INACTIVE` (403), `ACCOUNT_ALREADY_ACTIVATED` (409), `ACCOUNT_NOT_ACTIVATED` (409), `INVITATION_NOT_FOUND` (404).
 - Account lifecycle migration: `backend/drizzle/0010_old_night_thrasher.sql` adds the `account_token_type` enum, the nullable `users.password_hash`, the `account_tokens` table and the nullable `email_deliveries.notification_id` plus delivery `subject`/`message` snapshots.
 
+## Neon Postgres
+
+The repository is linked to a Neon project with `neon.ts` and `.neon` (gitignored). `neon deploy` applies the branch policy and pulls the branch variables into `.env.local` at the repository root (or `.env` if that file exists):
+
+- `DATABASE_URL` is the pooled Neon connection used by the API (`pg` + Drizzle `node-postgres`).
+- `DATABASE_URL_UNPOOLED` is the direct Neon connection used by Drizzle migrations.
+- `NEON_BRANCH` and `NEON_BRANCH_ID` identify the linked branch.
+
+The backend loads environment files from the repository root first (`.env.local`, `.env`), then `backend/.env.local` and `backend/.env`; existing `process.env` values always win, so Render and Vercel deployment variables override local files. Run migrations and the seed script with `DATABASE_URL`/`DATABASE_URL_UNPOOLED` available:
+
+```bash
+npm run db:migrate --workspace backend
+npm run db:seed --workspace backend
+```
+
 ## Render backend + Vercel frontend deployment
 
 The repository deploys the backend and frontend separately:

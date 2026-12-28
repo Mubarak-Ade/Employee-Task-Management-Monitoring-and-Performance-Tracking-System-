@@ -1,4 +1,4 @@
-import "dotenv/config";
+import { config as loadDotenv } from "dotenv";
 import {
   bool,
   cleanEnv,
@@ -8,6 +8,24 @@ import {
   str,
   url,
 } from "envalid";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const projectRoot = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../..",
+);
+
+// Local workspace files are optional; deployed environments provide variables
+// directly via process.env and take precedence because dotenv does not override.
+for (const file of [
+  resolve(projectRoot, ".env.local"),
+  resolve(projectRoot, ".env"),
+  resolve(projectRoot, "backend/.env.local"),
+  resolve(projectRoot, "backend/.env"),
+]) {
+  loadDotenv({ path: file, quiet: true });
+}
 
 const secret = (minLength: number) =>
   makeValidator<string>((input) => {
@@ -23,6 +41,18 @@ const positiveInt = makeValidator<number>((input) => {
     throw new EnvError("Expected a positive integer");
   }
   return value;
+});
+
+const optionalUrl = makeValidator<string>((input) => {
+  if (input.trim().length === 0) {
+    return "";
+  }
+  try {
+    new URL(input);
+  } catch {
+    throw new EnvError("Expected a valid URL");
+  }
+  return input;
 });
 
 const timezone = makeValidator<string>((input) => {
@@ -54,6 +84,10 @@ const parsedEnv = cleanEnv(process.env, {
   }),
   DATABASE_URL: url({
     desc: "PostgreSQL connection string",
+  }),
+  DATABASE_URL_UNPOOLED: optionalUrl({
+    default: "",
+    desc: "Direct PostgreSQL connection string used for migrations; falls back to DATABASE_URL",
   }),
   LOG_LEVEL: str({
     choices: ["fatal", "error", "warn", "info", "debug", "trace", "silent"],
